@@ -1,0 +1,8 @@
+{
+  "name": "Baterias Express",
+  "description": "Aplicativo de socorro de baterias autônomo e imediato com painel para parceiros e adminstradores",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

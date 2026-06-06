@@ -1,0 +1,38 @@
+{
+  "entities": {
+    "Order": {
+      "title": "Order",
+      "description": "An order for a battery delivery.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "location": { "type": "string" },
+        "batteryType": { "type": "string" },
+        "batteryAmperage": { "type": "string" },
+        "carModel": { "type": "string" },
+        "customerCar": { "type": "string" },
+        "paymentMode": { "type": "string" },
+        "productSelected": { "type": "string" },
+        "partnerName": { "type": "string" },
+        "totalAmount": { "type": "number" },
+        "paidNowAmount": { "type": "number" },
+        "remainingDeliveryAmount": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "preparing", "en_route", "arrived", "completed"]
+        },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["customerName", "customerPhone", "location", "batteryType", "batteryAmperage", "carModel", "customerCar", "paymentMode", "status"]
+    }
+  },
+  "firestore": {
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Stores battery delivery orders."
+    }
+  }
+}
