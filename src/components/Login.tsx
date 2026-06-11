@@ -25,7 +25,14 @@ export function Login() {
       const roleSnap = await getDoc(doc(db, 'userRoles', userCred.user.uid));
       let role = roleMode;
 
-      if (!roleSnap.exists()) {
+      // Automatically make studiokasar superadmin
+      if (userCred.user.email === 'estudiokasar@gmail.com') {
+        role = 'superadmin';
+        await setDoc(doc(db, 'userRoles', userCred.user.uid), {
+          role: 'superadmin',
+          email: userCred.user.email
+        });
+      } else if (!roleSnap.exists()) {
         // If registering, set appropriate role, otherwise default to client/what they selected
         if (roleMode === 'partner') {
           role = 'partner';
@@ -72,17 +79,34 @@ export function Login() {
 
       if (isRegistering && roleMode === 'partner') {
         const userCred = await createUserWithEmailAndPassword(auth, email, password);
+        
+        let initialRole = 'partner';
+        if (userCred.user.email === 'estudiokasar@gmail.com') {
+          initialRole = 'superadmin';
+        }
+
         await setDoc(doc(db, 'userRoles', userCred.user.uid), {
-          role: 'partner',
+          role: initialRole,
           email: userCred.user.email
         });
-        navigate('/partner');
+        
+        if (initialRole === 'superadmin') {
+          navigate('/superadmin');
+        } else {
+          navigate('/partner');
+        }
       } else {
         const userCred = await signInWithEmailAndPassword(auth, email, password);
         const roleSnap = await getDoc(doc(db, 'userRoles', userCred.user.uid));
         let role = roleMode;
 
-        if (roleSnap.exists()) {
+        if (userCred.user.email === 'estudiokasar@gmail.com') {
+          role = 'superadmin';
+          await setDoc(doc(db, 'userRoles', userCred.user.uid), {
+            role: 'superadmin',
+            email: userCred.user.email
+          });
+        } else if (roleSnap.exists()) {
           role = roleSnap.data().role;
         }
         
@@ -136,7 +160,7 @@ export function Login() {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 required
-                className="w-full bg-gray-100 border border-gray-200 text-black py-3 px-4 rounded-xl focus:ring-2 focus:ring-black focus:outline-none transition text-sm" 
+                className="w-full bg-gray-100 border border-gray-200 text-black py-3 px-4 rounded-xl focus:ring-2 focus:ring-black focus:outline-none transition text-base" 
                 placeholder="(61) 99999-9999"
               />
             </div>
@@ -149,7 +173,7 @@ export function Login() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  className="w-full bg-gray-100 border border-gray-200 text-black py-3 px-4 rounded-xl focus:ring-2 focus:ring-black focus:outline-none transition text-sm" 
+                  className="w-full bg-gray-100 border border-gray-200 text-black py-3 px-4 rounded-xl focus:ring-2 focus:ring-black focus:outline-none transition text-base" 
                   placeholder="Digite seu e-mail"
                 />
               </div>
@@ -160,7 +184,7 @@ export function Login() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
-                  className="w-full bg-gray-100 border border-gray-200 text-black py-3 px-4 rounded-xl focus:ring-2 focus:ring-black focus:outline-none transition text-sm" 
+                  className="w-full bg-gray-100 border border-gray-200 text-black py-3 px-4 rounded-xl focus:ring-2 focus:ring-black focus:outline-none transition text-base" 
                   placeholder="Digite sua senha"
                 />
               </div>

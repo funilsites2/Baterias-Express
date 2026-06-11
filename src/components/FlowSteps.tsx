@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Zap, MessageCircle, MapPin, LocateFixed, ChevronRight, SlidersHorizontal, BatteryCharging, CheckCircle2, Star, ChevronDown, Smartphone, Phone } from 'lucide-react';
+import { Zap, MessageCircle, MapPin, LocateFixed, ChevronRight, SlidersHorizontal, BatteryCharging, CheckCircle2, Star, ChevronDown, Smartphone, Phone, Search } from 'lucide-react';
 import { AIAssistantSection } from './AIAssistantSection';
 import { OrderData } from '../types';
 import { dbPartners } from '../data';
@@ -129,12 +129,12 @@ export function HomeStep({ onNext }: { onNext: (loc: string, car: string) => voi
               <div className="relative">
                 <div className="bg-gray-100 flex items-center p-3 rounded-lg relative z-10">
                   <div className="w-2 h-2 bg-black rounded-full mx-2 shrink-0"></div>
-                  <input type="text" value={locInput} onChange={e => setLocInput(e.target.value)} onFocus={() => {setShowLocSuggestions(true); setShowCarSuggestions(false);}} placeholder="Onde você está?" className="bg-transparent border-none outline-none w-full text-black font-medium px-2 py-1 placeholder:text-gray-500" />
+                  <input type="text" value={locInput} onChange={e => setLocInput(e.target.value)} onFocus={() => {setShowLocSuggestions(true); setShowCarSuggestions(false);}} placeholder="Onde você está?" className="bg-transparent border-none outline-none w-full text-black font-medium px-2 py-1 placeholder:text-gray-500 text-base" />
                 </div>
                 {showLocSuggestions && (
                   <div className="absolute left-0 right-0 mt-1 bg-white border border-gray-100 shadow-xl rounded-xl z-50 max-h-48 overflow-y-auto">
                     {locSuggestions.filter(s => s.toLowerCase().includes(locInput.toLowerCase())).map((suggestion, idx) => (
-                      <button key={idx} type="button" onClick={() => { setLocInput(suggestion); setShowLocSuggestions(false); }} className="w-full text-left px-4 py-3 hover:bg-gray-50 text-sm font-medium text-black border-b border-gray-50 last:border-0 transition">
+                      <button key={idx} type="button" onClick={() => { setLocInput(suggestion); setShowLocSuggestions(false); }} className="w-full text-left px-4 py-3 hover:bg-gray-50 text-base font-medium text-black border-b border-gray-50 last:border-0 transition">
                         {suggestion}
                       </button>
                     ))}
@@ -145,12 +145,12 @@ export function HomeStep({ onNext }: { onNext: (loc: string, car: string) => voi
               <div className="relative">
                 <div className="bg-gray-100 flex items-center p-3 rounded-lg relative z-10">
                   <div className="w-2 h-2 bg-black mx-2 shrink-0"></div>
-                  <input type="text" value={carInput} onChange={e => setCarInput(e.target.value)} onFocus={() => {setShowCarSuggestions(true); setShowLocSuggestions(false);}} placeholder="Qual bateria (carro)?" className="bg-transparent border-none outline-none w-full text-black font-medium px-2 py-1 placeholder:text-gray-500" />
+                  <input type="text" value={carInput} onChange={e => setCarInput(e.target.value)} onFocus={() => {setShowCarSuggestions(true); setShowLocSuggestions(false);}} placeholder="Qual bateria (carro)?" className="bg-transparent border-none outline-none w-full text-black font-medium px-2 py-1 placeholder:text-gray-500 text-base" />
                 </div>
                 {showCarSuggestions && (
                   <div className="absolute left-0 right-0 mt-1 bg-white border border-gray-100 shadow-xl rounded-xl z-50 max-h-48 overflow-y-auto">
                     {carSuggestions.filter(s => s.name.toLowerCase().includes(carInput.toLowerCase())).map((suggestion, idx) => (
-                      <button key={idx} type="button" onClick={() => { setCarInput(suggestion.name); setShowCarSuggestions(false); }} className="w-full text-left px-4 py-3 hover:bg-gray-50 text-sm font-medium text-black border-b border-gray-50 last:border-0 transition flex items-center gap-3">
+                      <button key={idx} type="button" onClick={() => { setCarInput(suggestion.name); setShowCarSuggestions(false); }} className="w-full text-left px-4 py-3 hover:bg-gray-50 text-base font-medium text-black border-b border-gray-50 last:border-0 transition flex items-center gap-3">
                         <img src={suggestion.icon} alt={suggestion.name} className="w-6 h-6 object-contain" />
                         {suggestion.name}
                       </button>
@@ -397,6 +397,36 @@ export function HomeStep({ onNext }: { onNext: (loc: string, car: string) => voi
 export function LocationStep({ onNext, onBack }: { onNext: (loc: string) => void, onBack: () => void }) {
   const [locating, setLocating] = useState(false);
   const [located, setLocated] = useState(false);
+  const [activeTab, setActiveTab] = useState<'DF' | 'GO'>('DF');
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const regionsData = {
+    DF: [
+      "Plano Piloto (Asa Sul/Norte)",
+      "Taguatinga",
+      "Ceilândia",
+      "Águas Claras",
+      "Samambaia",
+      "Guará",
+      "Sobradinho",
+      "Gama",
+      "Sudoeste / Octogonal",
+      "Vicente Pires"
+    ],
+    GO: [
+      "Goiânia (Setor Bueno/Oeste)",
+      "Goiânia (Centro)",
+      "Goiânia (Jardim Goiás)",
+      "Aparecida de Goiânia",
+      "Anápolis",
+      "Valparaíso de Goiás",
+      "Senador Canedo"
+    ]
+  };
+
+  const filteredRegions = regionsData[activeTab].filter(reg =>
+    reg.toLowerCase().includes(searchTerm.toLowerCase())
+  );
 
   const handleGPS = () => {
     setLocating(true);
@@ -407,14 +437,8 @@ export function LocationStep({ onNext, onBack }: { onNext: (loc: string) => void
     }, 1500);
   };
 
-  const handleManual = (e: React.ChangeEvent<HTMLSelectElement>, uf: string) => {
-    if (e.target.value) {
-      onNext(`${e.target.value} - ${uf}`);
-    }
-  };
-
   return (
-    <section className="max-w-2xl mx-auto w-full space-y-6">
+    <section className="max-w-xl mx-auto w-full space-y-6">
       <div className="space-y-2">
         <div className="flex justify-between text-xs text-gray-500">
           <span>Progresso: Passo 1 de 2</span>
@@ -437,53 +461,107 @@ export function LocationStep({ onNext, onBack }: { onNext: (loc: string) => void
         <button
           onClick={handleGPS}
           disabled={locating || located}
-          className={`w-full py-4 px-6 rounded-3xl font-black text-sm md:text-base flex items-center justify-center gap-2.5 transition-all shadow-lg ${
+          className={`w-full py-2.5 px-4 rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer ${
             located 
-              ? 'bg-yellow-500 text-black' 
+              ? 'bg-[#f89c1d] text-black border border-[#f89c1d]' 
               : locating 
                 ? 'bg-black/80 text-white opacity-80' 
-                : 'bg-gradient-to-r from-black to-gray-900 hover:from-gray-900 hover:to-black text-white active:scale-95'
+                : 'bg-black hover:bg-zinc-900 border border-zinc-800 text-white active:scale-95'
           }`}
         >
-          {located ? <CheckCircle2 /> : <LocateFixed className={locating ? 'animate-pulse' : ''} />}
-          <span>{located ? '📍 Localizado: Asa Sul, DF' : locating ? 'Buscando satélites...' : 'Usar minha localização atual (GPS)'}</span>
+          {located ? <CheckCircle2 size={16} /> : <LocateFixed size={16} className={locating ? 'animate-pulse' : ''} />}
+          <span>{located ? '📍 Localizado: Asa Sul, DF' : locating ? 'Buscando satélites...' : 'Usar minha localização (GPS)'}</span>
         </button>
 
-        <div className="flex items-center my-4">
-          <div className="flex-1 h-px bg-gray-200"></div>
-          <span className="px-4 text-xs text-gray-500 uppercase tracking-widest font-bold">Ou escolha manualmente</span>
-          <div className="flex-1 h-px bg-gray-200"></div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="bg-gray-100 p-4 rounded-3xl border border-gray-200">
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 pl-1">Distrito Federal (DF)</label>
-            <select onChange={(e) => handleManual(e, 'DF')} className="w-full bg-white border border-gray-200 text-black py-3.5 px-4 rounded-3xl focus:ring-2 focus:ring-black focus:outline-none transition text-sm">
-              <option value="">Selecione sua cidade/região...</option>
-              <option value="Plano Piloto (Asa Sul/Norte)">Plano Piloto (Asa Sul/Norte)</option>
-              <option value="Taguatinga">Taguatinga</option>
-              <option value="Ceilândia">Ceilândia</option>
-              <option value="Águas Claras">Águas Claras</option>
-              <option value="Samambaia">Samambaia</option>
-            </select>
+        <div className="bg-white border border-gray-100 rounded-[24px] p-5 shadow-xl space-y-5">
+          <div className="flex items-center">
+            <div className="flex-1 h-px bg-gray-100"></div>
+            <span className="px-3 text-[10px] text-zinc-400 font-extrabold uppercase tracking-wider">Ou escolha manualmente</span>
+            <div className="flex-1 h-px bg-gray-100"></div>
           </div>
 
-          <div className="bg-gray-100 p-4 rounded-3xl border border-gray-200">
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 pl-1">Goiás (GO)</label>
-            <select onChange={(e) => handleManual(e, 'GO')} className="w-full bg-white border border-gray-200 text-black py-3.5 px-4 rounded-3xl focus:ring-2 focus:ring-black focus:outline-none transition text-sm">
-              <option value="">Selecione sua cidade/região...</option>
-              <option value="Goiânia (Setor Bueno/Oeste)">Goiânia (Região Bueno/Oeste)</option>
-              <option value="Goiânia (Centro)">Goiânia (Centro)</option>
-              <option value="Aparecida de Goiânia">Aparecida de Goiânia</option>
-              <option value="Anápolis">Anápolis</option>
-              <option value="Valparaíso de Goiás">Valparaíso de Goiás</option>
-            </select>
+          {/* Tab switches */}
+          <div className="flex bg-zinc-100 p-1 rounded-xl">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('DF');
+                setSearchTerm('');
+              }}
+              className={`flex-1 py-2 text-xs font-black rounded-lg transition duration-200 outline-none ${
+                activeTab === 'DF' 
+                  ? 'bg-white text-black shadow-sm' 
+                  : 'text-zinc-500 hover:text-black'
+              }`}
+            >
+              Distrito Federal (DF)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('GO');
+                setSearchTerm('');
+              }}
+              className={`flex-1 py-2 text-xs font-black rounded-lg transition duration-200 outline-none ${
+                activeTab === 'GO' 
+                  ? 'bg-white text-black shadow-sm' 
+                  : 'text-zinc-500 hover:text-black'
+              }`}
+            >
+              Goiás (GO)
+            </button>
+          </div>
+
+          {/* Interactive Search Field */}
+          <div className="relative">
+            <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-zinc-400">
+              <Search size={16} />
+            </span>
+            <input
+              type="text"
+              placeholder="Buscar sua quadra, setor ou cidade..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full bg-zinc-50 border border-zinc-200/80 text-black py-2.5 pl-10 pr-4 rounded-xl focus:ring-2 focus:ring-[#f89c1d]/20 focus:border-[#f89c1d] focus:outline-none transition text-base font-medium placeholder-zinc-400"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[260px] overflow-y-auto pr-1">
+            {filteredRegions.length > 0 ? (
+              filteredRegions.map((region) => (
+                <button
+                  key={region}
+                  type="button"
+                  onClick={() => onNext(`${region} - ${activeTab}`)}
+                  className="group w-full bg-zinc-50/70 hover:bg-amber-50/30 hover:border-[#f89c1d]/40 transition duration-150 border border-zinc-100 rounded-xl p-3 flex items-center justify-between text-left cursor-pointer outline-none"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div className="bg-white border border-zinc-100 shadow-xs p-1.5 rounded-lg text-zinc-400 group-hover:text-[#f89c1d] group-hover:border-amber-100 transition-all">
+                      <MapPin size={14} className="group-hover:fill-amber-50/50" />
+                    </div>
+                    <div>
+                      <span className="font-extrabold text-xs text-black group-hover:text-amber-950 block leading-tight transition-colors">
+                        {region}
+                      </span>
+                      <span className="text-[8px] text-zinc-400 font-bold block mt-0.5">
+                        Em até 50 Minutos
+                      </span>
+                    </div>
+                  </div>
+                  <ChevronRight size={12} className="text-zinc-300 group-hover:text-black group-hover:translate-x-0.5 transition-all" />
+                </button>
+              ))
+            ) : (
+              <div className="col-span-full text-center py-8 text-zinc-400 text-xs font-semibold">
+                Nenhuma região encontrada com "{searchTerm}".
+              </div>
+            )}
           </div>
         </div>
       </div>
 
       <div className="pt-2">
-        <button onClick={onBack} className="w-full bg-gray-100 hover:bg-gray-200 border border-gray-200 text-gray-600 py-3 px-5 rounded-3xl font-medium text-sm transition">
+        <button onClick={onBack} className="w-full bg-gray-150 hover:bg-gray-200 border border-gray-200 text-gray-600 py-3 px-5 rounded-3xl font-medium text-sm transition">
           Voltar para o início
         </button>
       </div>
@@ -491,39 +569,129 @@ export function LocationStep({ onNext, onBack }: { onNext: (loc: string) => void
   );
 }
 
-export function BatteryStep({ onNext, onBack }: { onNext: (amp: string, desc: string) => void, onBack: () => void }) {
+export function BatteryStep({ onNext, onBack }: { onNext: (amp: string, desc: string, car?: string) => void, onBack: () => void }) {
   const [selectedBrand, setSelectedBrand] = useState<string | null>(null);
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [selectedBrand]);
+
   const carsList = [
+    // Volkswagen
     { model: 'Polo', brand: 'Volkswagen', amp: '60Ah', icon: 'https://cdn.iconscout.com/icon/free/png-256/free-volkswagen-icon-svg-download-png-202922.png' },
     { model: 'Golf', brand: 'Volkswagen', amp: '60Ah', icon: 'https://cdn.iconscout.com/icon/free/png-256/free-volkswagen-icon-svg-download-png-202922.png' },
     { model: 'Gol', brand: 'Volkswagen', amp: '60Ah', icon: 'https://cdn.iconscout.com/icon/free/png-256/free-volkswagen-icon-svg-download-png-202922.png' },
     { model: 'Fox', brand: 'Volkswagen', amp: '60Ah', icon: 'https://cdn.iconscout.com/icon/free/png-256/free-volkswagen-icon-svg-download-png-202922.png' },
+    { model: 'T-Cross', brand: 'Volkswagen', amp: '60Ah', icon: 'https://cdn.iconscout.com/icon/free/png-256/free-volkswagen-icon-svg-download-png-202922.png' },
+    { model: 'Nivus', brand: 'Volkswagen', amp: '60Ah', icon: 'https://cdn.iconscout.com/icon/free/png-256/free-volkswagen-icon-svg-download-png-202922.png' },
+    { model: 'Saveiro', brand: 'Volkswagen', amp: '60Ah', icon: 'https://cdn.iconscout.com/icon/free/png-256/free-volkswagen-icon-svg-download-png-202922.png' },
+    { model: 'Virtus', brand: 'Volkswagen', amp: '60Ah', icon: 'https://cdn.iconscout.com/icon/free/png-256/free-volkswagen-icon-svg-download-png-202922.png' },
+    { model: 'Voyage', brand: 'Volkswagen', amp: '60Ah', icon: 'https://cdn.iconscout.com/icon/free/png-256/free-volkswagen-icon-svg-download-png-202922.png' },
+    { model: 'Up!', brand: 'Volkswagen', amp: '60Ah', icon: 'https://cdn.iconscout.com/icon/free/png-256/free-volkswagen-icon-svg-download-png-202922.png' },
+    { model: 'Amarok', brand: 'Volkswagen', amp: '70Ah', icon: 'https://cdn.iconscout.com/icon/free/png-256/free-volkswagen-icon-svg-download-png-202922.png' },
+    { model: 'Jetta', brand: 'Volkswagen', amp: '60Ah', icon: 'https://cdn.iconscout.com/icon/free/png-256/free-volkswagen-icon-svg-download-png-202922.png' },
+
+    // Chevrolet
     { model: 'Onix', brand: 'Chevrolet', amp: '60Ah', icon: 'https://logosmarcas.net/wp-content/uploads/2021/04/Chevrolet-Logo-650x366.png' },
     { model: 'Tracker', brand: 'Chevrolet', amp: '60Ah', icon: 'https://logosmarcas.net/wp-content/uploads/2021/04/Chevrolet-Logo-650x366.png' },
+    { model: 'Prisma', brand: 'Chevrolet', amp: '60Ah', icon: 'https://logosmarcas.net/wp-content/uploads/2021/04/Chevrolet-Logo-650x366.png' },
+    { model: 'Cruze', brand: 'Chevrolet', amp: '60Ah', icon: 'https://logosmarcas.net/wp-content/uploads/2021/04/Chevrolet-Logo-650x366.png' },
+    { model: 'Spin', brand: 'Chevrolet', amp: '60Ah', icon: 'https://logosmarcas.net/wp-content/uploads/2021/04/Chevrolet-Logo-650x366.png' },
+    { model: 'S10', brand: 'Chevrolet', amp: '70Ah', icon: 'https://logosmarcas.net/wp-content/uploads/2021/04/Chevrolet-Logo-650x366.png' },
+    { model: 'Cobalt', brand: 'Chevrolet', amp: '60Ah', icon: 'https://logosmarcas.net/wp-content/uploads/2021/04/Chevrolet-Logo-650x366.png' },
+    { model: 'Celta', brand: 'Chevrolet', amp: '60Ah', icon: 'https://logosmarcas.net/wp-content/uploads/2021/04/Chevrolet-Logo-650x366.png' },
+    { model: 'Corsa', brand: 'Chevrolet', amp: '60Ah', icon: 'https://logosmarcas.net/wp-content/uploads/2021/04/Chevrolet-Logo-650x366.png' },
+    { model: 'Astra', brand: 'Chevrolet', amp: '60Ah', icon: 'https://logosmarcas.net/wp-content/uploads/2021/04/Chevrolet-Logo-650x366.png' },
+
+    // Fiat
     { model: 'Argo', brand: 'Fiat', amp: '60Ah', icon: 'https://logospng.org/download/fiat/logo-fiat-256.png' },
     { model: 'Mobi', brand: 'Fiat', amp: '45Ah', icon: 'https://logospng.org/download/fiat/logo-fiat-256.png' },
     { model: 'Pulse', brand: 'Fiat', amp: '60Ah', icon: 'https://logospng.org/download/fiat/logo-fiat-256.png' },
+    { model: 'Uno', brand: 'Fiat', amp: '60Ah', icon: 'https://logospng.org/download/fiat/logo-fiat-256.png' },
+    { model: 'Palio', brand: 'Fiat', amp: '60Ah', icon: 'https://logospng.org/download/fiat/logo-fiat-256.png' },
+    { model: 'Strada', brand: 'Fiat', amp: '60Ah', icon: 'https://logospng.org/download/fiat/logo-fiat-256.png' },
+    { model: 'Toro', brand: 'Fiat', amp: '70Ah', icon: 'https://logospng.org/download/fiat/logo-fiat-256.png' },
+    { model: 'Cronos', brand: 'Fiat', amp: '60Ah', icon: 'https://logospng.org/download/fiat/logo-fiat-256.png' },
+    { model: 'Fastback', brand: 'Fiat', amp: '60Ah', icon: 'https://logospng.org/download/fiat/logo-fiat-256.png' },
+    { model: 'Siena', brand: 'Fiat', amp: '60Ah', icon: 'https://logospng.org/download/fiat/logo-fiat-256.png' },
+    { model: 'Fiorino', brand: 'Fiat', amp: '60Ah', icon: 'https://logospng.org/download/fiat/logo-fiat-256.png' },
+
+    // Toyota
     { model: 'Corolla', brand: 'Toyota', amp: '60Ah', icon: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ed/Toyota_Symbol.svg/1280px-Toyota_Symbol.svg.png' },
     { model: 'Hilux', brand: 'Toyota', amp: '70Ah', icon: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ed/Toyota_Symbol.svg/1280px-Toyota_Symbol.svg.png' },
+    { model: 'Yaris', brand: 'Toyota', amp: '60Ah', icon: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ed/Toyota_Symbol.svg/1280px-Toyota_Symbol.svg.png' },
+    { model: 'Etios', brand: 'Toyota', amp: '60Ah', icon: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ed/Toyota_Symbol.svg/1280px-Toyota_Symbol.svg.png' },
+    { model: 'Corolla Cross', brand: 'Toyota', amp: '60Ah', icon: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ed/Toyota_Symbol.svg/1280px-Toyota_Symbol.svg.png' },
+    { model: 'SW4', brand: 'Toyota', amp: '70Ah', icon: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ed/Toyota_Symbol.svg/1280px-Toyota_Symbol.svg.png' },
+
+    // Hyundai
     { model: 'HB20', brand: 'Hyundai', amp: '60Ah', icon: 'https://freepngimg.com/save/webp/3964-hyundai-car-logo-png-brand-image' },
     { model: 'Creta', brand: 'Hyundai', amp: '60Ah', icon: 'https://freepngimg.com/save/webp/3964-hyundai-car-logo-png-brand-image' },
+    { model: 'HB20S', brand: 'Hyundai', amp: '60Ah', icon: 'https://freepngimg.com/save/webp/3964-hyundai-car-logo-png-brand-image' },
+    { model: 'Tucson', brand: 'Hyundai', amp: '60Ah', icon: 'https://freepngimg.com/save/webp/3964-hyundai-car-logo-png-brand-image' },
+    { model: 'i30', brand: 'Hyundai', amp: '60Ah', icon: 'https://freepngimg.com/save/webp/3964-hyundai-car-logo-png-brand-image' },
+    { model: 'Santa Fe', brand: 'Hyundai', amp: '70Ah', icon: 'https://freepngimg.com/save/webp/3964-hyundai-car-logo-png-brand-image' },
+
+    // Honda
     { model: 'Civic', brand: 'Honda', amp: '60Ah', icon: 'https://i.imgur.com/e0Qp27f.png' },
     { model: 'HR-V', brand: 'Honda', amp: '60Ah', icon: 'https://i.imgur.com/e0Qp27f.png' },
+    { model: 'Fit', brand: 'Honda', amp: '60Ah', icon: 'https://i.imgur.com/e0Qp27f.png' },
+    { model: 'City', brand: 'Honda', amp: '60Ah', icon: 'https://i.imgur.com/e0Qp27f.png' },
+    { model: 'WR-V', brand: 'Honda', amp: '60Ah', icon: 'https://i.imgur.com/e0Qp27f.png' },
+
+    // Jeep
     { model: 'Compass', brand: 'Jeep', amp: '70Ah', icon: 'https://upload.wikimedia.org/wikipedia/commons/7/7e/Jeep.svg' },
     { model: 'Renegade', brand: 'Jeep', amp: '60Ah', icon: 'https://upload.wikimedia.org/wikipedia/commons/7/7e/Jeep.svg' },
+    { model: 'Commander', brand: 'Jeep', amp: '70Ah', icon: 'https://upload.wikimedia.org/wikipedia/commons/7/7e/Jeep.svg' },
+
+    // Ford
     { model: 'Ka', brand: 'Ford', amp: '60Ah', icon: 'https://cdn.iconscout.com/icon/free/png-256/free-ford-icon-svg-download-png-202767.png?f=webp&w=128' },
     { model: 'EcoSport', brand: 'Ford', amp: '60Ah', icon: 'https://cdn.iconscout.com/icon/free/png-256/free-ford-icon-svg-download-png-202767.png?f=webp&w=128' },
+    { model: 'Fiesta', brand: 'Ford', amp: '60Ah', icon: 'https://cdn.iconscout.com/icon/free/png-256/free-ford-icon-svg-download-png-202767.png?f=webp&w=128' },
+    { model: 'Focus', brand: 'Ford', amp: '60Ah', icon: 'https://cdn.iconscout.com/icon/free/png-256/free-ford-icon-svg-download-png-202767.png?f=webp&w=128' },
+    { model: 'Ranger', brand: 'Ford', amp: '70Ah', icon: 'https://cdn.iconscout.com/icon/free/png-256/free-ford-icon-svg-download-png-202767.png?f=webp&w=128' },
+    { model: 'Fusion', brand: 'Ford', amp: '60Ah', icon: 'https://cdn.iconscout.com/icon/free/png-256/free-ford-icon-svg-download-png-202767.png?f=webp&w=128' },
+
+    // Renault
     { model: 'Kwid', brand: 'Renault', amp: '45Ah', icon: 'https://pngimg.com/uploads/renault/renault_PNG45.png' },
     { model: 'Sandero', brand: 'Renault', amp: '60Ah', icon: 'https://pngimg.com/uploads/renault/renault_PNG45.png' },
+    { model: 'Logan', brand: 'Renault', amp: '60Ah', icon: 'https://pngimg.com/uploads/renault/renault_PNG45.png' },
+    { model: 'Duster', brand: 'Renault', amp: '60Ah', icon: 'https://pngimg.com/uploads/renault/renault_PNG45.png' },
+    { model: 'Captur', brand: 'Renault', amp: '60Ah', icon: 'https://pngimg.com/uploads/renault/renault_PNG45.png' },
+    { model: 'Oroch', brand: 'Renault', amp: '60Ah', icon: 'https://pngimg.com/uploads/renault/renault_PNG45.png' },
+    { model: 'Clio', brand: 'Renault', amp: '60Ah', icon: 'https://pngimg.com/uploads/renault/renault_PNG45.png' },
+
+    // Nissan
     { model: 'Kicks', brand: 'Nissan', amp: '60Ah', icon: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQrfWfenrbxYGSZSMrH_gcGSzVtklWaOIlFeA&s' },
     { model: 'Frontier', brand: 'Nissan', amp: '70Ah', icon: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQrfWfenrbxYGSZSMrH_gcGSzVtklWaOIlFeA&s' },
+    { model: 'March', brand: 'Nissan', amp: '60Ah', icon: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQrfWfenrbxYGSZSMrH_gcGSzVtklWaOIlFeA&s' },
+    { model: 'Versa', brand: 'Nissan', amp: '60Ah', icon: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQrfWfenrbxYGSZSMrH_gcGSzVtklWaOIlFeA&s' },
+    { model: 'Sentra', brand: 'Nissan', amp: '60Ah', icon: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQrfWfenrbxYGSZSMrH_gcGSzVtklWaOIlFeA&s' },
+
+    // Peugeot
     { model: '208', brand: 'Peugeot', amp: '60Ah', icon: 'https://logosmarcas.net/wp-content/uploads/2021/10/Peugeot-Logo.png' },
     { model: '2008', brand: 'Peugeot', amp: '60Ah', icon: 'https://logosmarcas.net/wp-content/uploads/2021/10/Peugeot-Logo.png' },
+    { model: '308', brand: 'Peugeot', amp: '60Ah', icon: 'https://logosmarcas.net/wp-content/uploads/2021/10/Peugeot-Logo.png' },
+    { model: '3008', brand: 'Peugeot', amp: '70Ah', icon: 'https://logosmarcas.net/wp-content/uploads/2021/10/Peugeot-Logo.png' },
+
+    // Citroen
     { model: 'C3', brand: 'Citroen', amp: '60Ah', icon: 'https://logos-world.net/wp-content/uploads/2021/08/Citroen-Emblem.png' },
     { model: 'C4 Cactus', brand: 'Citroen', amp: '60Ah', icon: 'https://logos-world.net/wp-content/uploads/2021/08/Citroen-Emblem.png' },
+    { model: 'C4 Lounge', brand: 'Citroen', amp: '60Ah', icon: 'https://logos-world.net/wp-content/uploads/2021/08/Citroen-Emblem.png' },
+    { model: 'Aircross', brand: 'Citroen', amp: '60Ah', icon: 'https://logos-world.net/wp-content/uploads/2021/08/Citroen-Emblem.png' },
+
+    // Mitsubishi
     { model: 'Lancer', brand: 'Mitsubishi', amp: '60Ah', icon: 'https://i.imgur.com/zJZwAFG.png' },
-    { model: 'Tiggo 5x', brand: 'Chery', amp: '60Ah', icon: 'https://www.nicepng.com/png/full/71-719183_cherry-cars-logo-vector-chery.png' }
+    { model: 'ASX', brand: 'Mitsubishi', amp: '60Ah', icon: 'https://i.imgur.com/zJZwAFG.png' },
+    { model: 'Outlander', brand: 'Mitsubishi', amp: '70Ah', icon: 'https://i.imgur.com/zJZwAFG.png' },
+    { model: 'L200 Triton', brand: 'Mitsubishi', amp: '70Ah', icon: 'https://i.imgur.com/zJZwAFG.png' },
+
+    // Chery
+    { model: 'Tiggo 5x', brand: 'Chery', amp: '60Ah', icon: 'https://www.nicepng.com/png/full/71-719183_cherry-cars-logo-vector-chery.png' },
+    { model: 'Tiggo 3x', brand: 'Chery', amp: '60Ah', icon: 'https://www.nicepng.com/png/full/71-719183_cherry-cars-logo-vector-chery.png' },
+    { model: 'Tiggo 7', brand: 'Chery', amp: '60Ah', icon: 'https://www.nicepng.com/png/full/71-719183_cherry-cars-logo-vector-chery.png' },
+    { model: 'Tiggo 8', brand: 'Chery', amp: '70Ah', icon: 'https://www.nicepng.com/png/full/71-719183_cherry-cars-logo-vector-chery.png' },
+    { model: 'QQ', brand: 'Chery', amp: '45Ah', icon: 'https://www.nicepng.com/png/full/71-719183_cherry-cars-logo-vector-chery.png' }
   ];
 
   const uniqueBrands = Array.from(new Set(carsList.map(c => c.brand))).map(brand => {
@@ -578,7 +746,7 @@ export function BatteryStep({ onNext, onBack }: { onNext: (amp: string, desc: st
           {modelsToShow.map((item) => (
             <button
               key={item.model}
-              onClick={() => onNext(item.amp, `${item.model} (${item.amp})`)}
+              onClick={() => onNext(item.amp, `${item.model} (${item.amp})`, `${item.brand} ${item.model}`)}
               className="w-full bg-white border border-gray-200 p-4 rounded-3xl transition flex flex-col items-center justify-center gap-3 hover:border-black hover:shadow-md active:scale-95"
             >
               <p className="font-bold text-black text-lg">{item.model}</p>
@@ -589,7 +757,7 @@ export function BatteryStep({ onNext, onBack }: { onNext: (amp: string, desc: st
       )}
 
       <div className="text-center pt-2">
-        <button onClick={() => onNext('NaoSei', 'Técnico descobre no local')} className="text-xs text-gray-500 underline hover:text-black transition-colors">
+        <button onClick={() => onNext('NaoSei', 'Técnico descobre no local', 'Não Identificado (Técnico descobre no local)')} className="text-xs text-gray-500 underline hover:text-black transition-colors">
           Não sei o modelo, quero que o técnico descubra no local
         </button>
       </div>

@@ -70,6 +70,9 @@ export function SuperAdminDashboard() {
       <div className="max-w-6xl mx-auto space-y-6">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between border-b border-gray-200 pb-4 gap-4">
           <div>
+            <div className="mb-6">
+              <img src="https://i.imgur.com/PwL8OX4.png" alt="Baterias Express" className="h-20 object-contain" />
+            </div>
             <div className="flex items-center gap-2 mb-2">
               <ShieldCheck size={24} className="text-black" />
               <h1 className="text-2xl font-black text-black">Painel Super Admin</h1>

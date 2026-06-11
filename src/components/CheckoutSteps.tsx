@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { User, CreditCard, ChevronLeft, ChevronRight, MapPin, Recycle, CheckCircle2, ShieldCheck, Copy, Lock, Package, Bike, ChevronDown, MessageCircle, Zap } from 'lucide-react';
 import { OrderData } from '../types';
 import { MapContainer, TileLayer, Marker, ZoomControl, Polyline } from 'react-leaflet';
@@ -20,6 +20,34 @@ export function CheckoutStep({ orderData, onNext, onBack }: { orderData: OrderDa
   const [showAltBatteries, setShowAltBatteries] = useState(false);
   const [showMobileAltBatteries, setShowMobileAltBatteries] = useState(false);
   const [showModal, setShowModal] = useState(false);
+  const [checkoutType, setCheckoutType] = useState<'platform' | 'whatsapp'>('platform');
+
+  const desktopContainerRef = useRef<HTMLDivElement>(null);
+  const mobileContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (orderData.customerCar && !car) {
+      setCar(orderData.customerCar);
+    }
+  }, [orderData.customerCar]);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (showAltBatteries && desktopContainerRef.current && !desktopContainerRef.current.contains(event.target as Node)) {
+        setShowAltBatteries(false);
+      }
+      if (showMobileAltBatteries && mobileContainerRef.current && !mobileContainerRef.current.contains(event.target as Node)) {
+        setShowMobileAltBatteries(false);
+      }
+    }
+    
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+    };
+  }, [showAltBatteries, showMobileAltBatteries]);
 
   // Determine current active battery
   // By default use orderData fields, but if they pick another, override:
@@ -53,6 +81,54 @@ export function CheckoutStep({ orderData, onNext, onBack }: { orderData: OrderDa
 
   const handleFinalSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (checkoutType === 'whatsapp') {
+      const ptMode = paymentMode === 'full_pix' ? 'Pagar completo no PIX (com 5% de desconto à vista)' :
+                     paymentMode === 'full_card' ? 'Pagar no cartão (em até 10x sem juros)' :
+                     'Sinal de reserva 20% via PIX + Restante na entrega';
+
+      const cleanLocation = orderData.location || 'Asa Sul, DF';
+      const cleanCar = car || orderData.customerCar || 'Não informado';
+
+      const message = `*Olá! Gostaria de concluir meu pedido de bateria expressa pelo WhatsApp:*
+
+🚗 *Veículo:* ${cleanCar}
+📍 *Cidade / Localização:* ${cleanLocation}
+🔋 *Bateria Selecionada:* ${selectedProduct}
+💰 *Valor Normal:* R$ ${basePrice},00
+💳 *Forma de Pagamento:* ${ptMode}
+👤 *Nome do Cliente:* ${name}
+📱 *WhatsApp de Rastreio:* ${phone}
+
+_Favor prosseguir com o envio e agendamento do técnico!_`;
+
+      const encodedText = encodeURIComponent(message);
+      const whatsappUrl = `https://api.whatsapp.com/send?phone=5561999999999&text=${encodedText}`;
+
+      try {
+        addDoc(collection(db, 'orders'), {
+          ...orderData,
+          customerName: name,
+          customerPhone: phone,
+          customerCar: cleanCar,
+          paymentMode,
+          productSelected: selectedProduct,
+          priceDiscount: basePrice,
+          priceOriginal: originalPrice,
+          status: 'pending',
+          viaWhatsApp: true,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+      } catch (err) {
+        console.error(err);
+      }
+
+      window.open(whatsappUrl, '_blank', 'noreferrer');
+      setShowModal(false);
+      return;
+    }
+
     let paidNow = 0;
     let remain = 0;
     
@@ -93,25 +169,51 @@ export function CheckoutStep({ orderData, onNext, onBack }: { orderData: OrderDa
                 <label className="block text-sm font-semibold text-gray-700 mb-2">WhatsApp para rastreio</label>
                 <input required type="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="(61) 99999-9999" className="w-full bg-white border border-gray-300 text-black py-3.5 px-4 rounded-xl focus:ring-2 focus:ring-black focus:border-black focus:outline-none transition text-base" />
               </div>
-              {!orderData.customerCar && (
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Modelo do Carro e Ano</label>
-                  <input required value={car} onChange={e => setCar(e.target.value)} placeholder="Ex: Corolla 2018" className="w-full bg-white border border-gray-300 text-black py-3.5 px-4 rounded-xl focus:ring-2 focus:ring-black focus:border-black focus:outline-none transition text-base" />
+              <div>
+                <div className="flex justify-between items-center mb-2">
+                  <label className="block text-sm font-semibold text-gray-700">Modelo do Carro e Ano</label>
+                  <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200/60 px-2 py-0.5 rounded-full font-bold flex items-center gap-1 select-none">
+                    <CheckCircle2 size={10} className="stroke-[3]" /> Veículo Identificado
+                  </span>
                 </div>
-              )}
+                <input 
+                  required 
+                  value={car} 
+                  onChange={e => setCar(e.target.value)} 
+                  placeholder="Ex: Corolla 2018" 
+                  className="w-full bg-zinc-50 border border-emerald-500/30 text-black py-3.5 px-4 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:outline-none transition text-base font-semibold" 
+                />
+              </div>
               
               <div className="flex items-center gap-3 pt-4">
-                <button type="button" onClick={() => setShowModal(false)} className="flex-1 bg-gray-100 hover:bg-gray-200 text-black py-3.5 rounded-xl font-bold transition">
+                <button type="button" onClick={() => setShowModal(false)} className="flex-1 bg-gray-100 hover:bg-gray-200 text-black py-3.5 rounded-xl font-bold transition cursor-pointer">
                   Voltar
                 </button>
-                <button type="submit" className="flex-[2] bg-black hover:bg-gray-800 text-white py-3.5 rounded-xl font-bold transition flex items-center justify-center gap-2">
-                  <CreditCard size={18} /> Ir para Pagamento
-                </button>
+                {checkoutType === 'whatsapp' ? (
+                  <button type="submit" className="flex-[2] bg-emerald-600 hover:bg-emerald-700 text-white py-3.5 rounded-xl font-bold transition flex items-center justify-center gap-2 cursor-pointer shadow-md">
+                    <MessageCircle size={18} className="fill-current" /> Enviar via WhatsApp
+                  </button>
+                ) : (
+                  <button type="submit" className="flex-[2] bg-black hover:bg-gray-800 text-white py-3.5 rounded-xl font-bold transition flex items-center justify-center gap-2 cursor-pointer">
+                    <CreditCard size={18} /> Ir para Pagamento
+                  </button>
+                )}
               </div>
             </form>
           </div>
         </div>
       )}
+
+      {/* Back button to return to battery details (pre-checkout) */}
+      <div className="flex items-center">
+        <button 
+          onClick={onBack}
+          type="button"
+          className="bg-zinc-100 hover:bg-zinc-200 text-black py-2.5 px-4 rounded-full transition text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm cursor-pointer select-none"
+        >
+          <ChevronLeft size={14} className="stroke-[3]" /> Voltar para a Bateria
+        </button>
+      </div>
 
       <div className="bg-yellow-50 border border-yellow-200 text-yellow-800 p-4 rounded-xl flex items-center gap-4 text-sm mt-4 shadow-sm">
         <div className="bg-yellow-100 text-yellow-600 rounded-full p-2 shrink-0">
@@ -163,9 +265,12 @@ export function CheckoutStep({ orderData, onNext, onBack }: { orderData: OrderDa
                 </label>
               </div>
 
-              <div className="hidden md:block">
-                <button type="submit" form="checkoutForm" className="w-full bg-black hover:bg-gray-800 text-white py-4 rounded-xl font-bold text-lg transition flex items-center justify-center gap-2 mt-8">
-                  <CreditCard size={20} /> Concluir Pedido
+              <div className="hidden md:block space-y-3 mt-8">
+                <button type="submit" form="checkoutForm" onClick={() => setCheckoutType('platform')} className="w-full bg-black hover:bg-gray-800 text-white py-4 rounded-xl font-[900] text-base md:text-lg transition flex items-center justify-center gap-2 cursor-pointer shadow-md">
+                  <CreditCard size={20} /> Concluir Pedido e Pagar
+                </button>
+                <button type="submit" form="checkoutForm" onClick={() => setCheckoutType('whatsapp')} className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-4 rounded-xl font-[900] text-base md:text-lg transition flex items-center justify-center gap-2 cursor-pointer shadow-md">
+                  <MessageCircle size={20} className="fill-current" /> Concluir pelo WhatsApp
                 </button>
               </div>
             </form>
@@ -175,7 +280,7 @@ export function CheckoutStep({ orderData, onNext, onBack }: { orderData: OrderDa
         <div className="md:col-span-5 space-y-4 hidden md:block">
           <div className="bg-white border border-gray-200 shadow-sm rounded-2xl p-6 space-y-5">
             <div className="space-y-4 pb-4">
-              <div className="flex flex-col bg-gray-50 rounded-xl border border-gray-200 overflow-hidden text-sm">
+              <div ref={desktopContainerRef} className="flex flex-col bg-gray-50 rounded-xl border border-gray-200 overflow-hidden text-sm">
                 <div className="flex justify-between items-center p-5">
                   <div className="flex items-center gap-4">
                     <img src={batteryOptions.find(b => b.name === selectedProduct)?.img || heliarImg} alt={selectedProduct} className="w-14 h-14 object-contain rounded-lg bg-white border border-gray-200 p-1" />
@@ -204,17 +309,20 @@ export function CheckoutStep({ orderData, onNext, onBack }: { orderData: OrderDa
                         key={opt.id} 
                         type="button"
                         onClick={() => handleSelectBattery(opt)}
-                        className="w-full text-left bg-white border-2 border-gray-100 hover:border-black px-4 py-3 rounded-xl flex items-center justify-between group transition active:scale-95"
+                        className="w-full text-left bg-zinc-50 border border-zinc-200 hover:border-[#f89c1d] px-4 py-3.5 rounded-2xl flex items-center justify-between group transition duration-150 active:scale-[0.98] cursor-pointer outline-none shadow-sm"
                       >
-                        <div className="flex items-center gap-3">
-                          <img src={opt.img} alt={opt.name} className="w-10 h-10 object-contain rounded-lg bg-gray-50 p-1" />
+                        <div className="flex items-center gap-4">
+                          <div className="bg-white border border-zinc-100 rounded-xl p-1.5 w-16 h-16 flex items-center justify-center shrink-0">
+                            <img src={opt.img} alt={opt.name} className="max-w-full max-h-full object-contain group-hover:scale-105 transition-transform" />
+                          </div>
                           <div>
-                            <span className="font-bold text-black text-sm block mb-0.5">{opt.name}</span>
-                            <span className="text-[11px] text-gray-500">Trocar por este</span>
+                            <span className="font-[900] text-black text-base block mb-1 leading-tight">{opt.name}</span>
+                            <span className="text-[10px] text-zinc-400 font-extrabold uppercase tracking-wider">Clique para selecionar</span>
                           </div>
                         </div>
-                        <div className="text-right">
-                          <span className="text-black font-bold text-base block">R$ {opt.price},00</span>
+                        <div className="text-right flex flex-col items-end">
+                          <span className="text-xs text-zinc-400 line-through">R$ {opt.priceOld},00</span>
+                          <span className="text-[#f89c1d] font-[950] text-lg">R$ {opt.price},00</span>
                         </div>
                       </button>
                     ))}
@@ -238,7 +346,7 @@ export function CheckoutStep({ orderData, onNext, onBack }: { orderData: OrderDa
       </div>
 
       {/* Mobile Fixed Bottom Card */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-gray-200 p-4 shadow-[0_-5px_20px_rgba(0,0,0,0.08)] flex flex-col gap-3">
+      <div ref={mobileContainerRef} className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-gray-200 p-4 shadow-[0_-5px_20px_rgba(0,0,0,0.08)] flex flex-col gap-3">
          <div className="flex justify-between items-center cursor-pointer" onClick={() => setShowMobileAltBatteries(!showMobileAltBatteries)}>
             <div className="flex items-center gap-3">
               <img src={batteryOptions.find(b => b.name === selectedProduct)?.img || heliarImg} alt={selectedProduct} className="w-12 h-12 object-contain rounded-lg bg-gray-50 border border-gray-200 p-1" />
@@ -256,32 +364,41 @@ export function CheckoutStep({ orderData, onNext, onBack }: { orderData: OrderDa
          </div>
          
          {showMobileAltBatteries && (
-           <div className="pt-3 border-t border-gray-100 space-y-2 animate-in fade-in slide-in-from-bottom-2">
-             <p className="text-[11px] text-gray-500 font-medium mb-2">Modelos compatíveis para o seu carro:</p>
+           <div className="pt-3 border-t border-gray-100 space-y-2.5 animate-in fade-in slide-in-from-bottom-2">
+             <p className="text-[11px] text-gray-500 font-medium mb-1">Modelos compatíveis para o seu carro:</p>
              {batteryOptions.filter(b => b.name !== selectedProduct).map((opt) => (
                <button 
                  key={opt.id} 
                  type="button"
                  onClick={() => handleSelectBattery(opt)}
-                 className="w-full text-left bg-gray-50 border border-gray-200 hover:border-black px-3 py-2 rounded-xl flex items-center justify-between transition active:scale-95"
+                 className="w-full text-left bg-zinc-50 border border-zinc-200 hover:border-[#f89c1d]/60 px-4 py-3.5 rounded-2xl flex items-center justify-between transition duration-150 active:scale-[0.98] outline-none shadow-sm cursor-pointer"
                >
-                 <div className="flex items-center gap-3">
-                   <img src={opt.img} alt={opt.name} className="w-8 h-8 object-contain rounded-lg bg-white p-0.5" />
-                   <div>
-                     <span className="font-bold text-black text-xs block mb-0.5">{opt.name}</span>
+                 <div className="flex items-center gap-4">
+                   <div className="bg-white border border-zinc-100 rounded-xl p-1.5 w-16 h-16 flex items-center justify-center shrink-0">
+                     <img src={opt.img} alt={opt.name} className="max-w-full max-h-full object-contain" />
+                   </div>
+                   <div className="flex flex-col">
+                     <span className="font-[900] text-black text-sm block mb-1 leading-tight">{opt.name}</span>
+                     <span className="text-[10px] text-zinc-400 font-extrabold uppercase tracking-wider">Trocar Bateria</span>
                    </div>
                  </div>
-                 <div className="text-right">
-                   <span className="text-black font-bold text-sm block">R$ {opt.price},00</span>
+                 <div className="text-right flex flex-col items-end">
+                   <span className="text-xs text-zinc-400 line-through">R$ {opt.priceOld},00</span>
+                   <span className="text-[#f89c1d] font-[950] text-base">R$ {opt.price},00</span>
                  </div>
                </button>
              ))}
            </div>
          )}
          
-         <button type="submit" form="checkoutForm" className="w-full bg-black hover:bg-gray-800 text-white py-3.5 rounded-xl font-bold text-base transition flex items-center justify-center gap-2">
-            Concluir Pedido
-          </button>
+          <div className="flex gap-2">
+            <button type="submit" form="checkoutForm" onClick={() => setCheckoutType('platform')} className="flex-1 bg-black hover:bg-zinc-900 text-white py-3.5 rounded-xl font-[900] text-xs sm:text-sm uppercase tracking-wider transition flex items-center justify-center gap-1.5 cursor-pointer shadow-md focus:outline-none select-none">
+              <CreditCard size={15} /> Pagar Online
+            </button>
+            <button type="submit" form="checkoutForm" onClick={() => setCheckoutType('whatsapp')} className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-3.5 rounded-xl font-[900] text-xs sm:text-sm uppercase tracking-wider transition flex items-center justify-center gap-1.5 cursor-pointer shadow-md focus:outline-none select-none">
+              <MessageCircle size={15} className="fill-current" /> WhatsApp
+            </button>
+          </div>
       </div>
 
     </section>
@@ -291,8 +408,41 @@ export function CheckoutStep({ orderData, onNext, onBack }: { orderData: OrderDa
 export function PaymentStep({ orderData, onNext, onBack }: { orderData: OrderData, onNext: (dbOrder: OrderData) => void, onBack: () => void }) {
   const [copied, setCopied] = useState(false);
   const [processing, setProcessing] = useState(false);
+  
+  // Custom credit card states for dynamic, high-fidelity experience
+  const [cardNumber, setCardNumber] = useState('');
+  const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCvv, setCardCvv] = useState('');
+  const [cardName, setCardName] = useState('');
+
   const isCard = orderData.paymentMode === 'full_card';
   const pixCode = `00020101021226870014br.gov.bcb.pix2565pix.bateriasexpress.com.br/token/${orderData.paidNowAmount}`;
+
+  const handleCardNumberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    let value = e.target.value.replace(/\D/g, '');
+    if (value.length > 16) value = value.slice(0, 16);
+    const formatted = value.match(/.{1,4}/g)?.join(' ') || '';
+    setCardNumber(formatted);
+  };
+
+  const handleExpiryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    let value = e.target.value.replace(/\D/g, '');
+    if (value.length > 4) value = value.slice(0, 4);
+    if (value.length >= 2) {
+      value = value.slice(0, 2) + '/' + value.slice(2);
+    }
+    setCardExpiry(value);
+  };
+
+  const handleCvvChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    let value = e.target.value.replace(/\D/g, '');
+    if (value.length > 4) value = value.slice(0, 4);
+    setCardCvv(value);
+  };
+
+  const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setCardName(e.target.value.toUpperCase());
+  };
 
   const copyPix = () => {
     navigator.clipboard.writeText(pixCode);
@@ -301,6 +451,25 @@ export function PaymentStep({ orderData, onNext, onBack }: { orderData: OrderDat
   };
 
   const handlePay = () => {
+    if (isCard) {
+      if (cardNumber.replace(/\s/g, '').length < 16) {
+        alert('Por favor, preencha o número do cartão completo com os 16 dígitos.');
+        return;
+      }
+      if (cardExpiry.length < 5) {
+        alert('Por favor, insira uma data de validade válida (MM/AA).');
+        return;
+      }
+      if (cardCvv.length < 3) {
+        alert('Por favor, insira um código de segurança (CVV) válido.');
+        return;
+      }
+      if (!cardName.trim()) {
+        alert('Por favor, preencha o nome impresso no cartão.');
+        return;
+      }
+    }
+
     setProcessing(true);
     setTimeout(async () => {
       try {
@@ -375,25 +544,115 @@ export function PaymentStep({ orderData, onNext, onBack }: { orderData: OrderDat
               </div>
             </div>
           ) : (
-            <div className="bg-gray-100 border border-gray-200 rounded-3xl p-6 space-y-4">
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-500 mb-1 pl-1">Número do Cartão</label>
-                  <input placeholder="0000 0000 0000 0000" className="w-full bg-gray-100 border-none text-black py-3.5 px-4 rounded-3xl focus:ring-2 focus:ring-black focus:outline-none transition text-sm" />
+            <div className="space-y-6">
+              {/* Virtual Premium Dynamic Credit Card Preview */}
+              <div className="relative w-full h-48 xs:h-52 rounded-3xl bg-gradient-to-br from-zinc-950 via-zinc-900 to-zinc-950 text-white p-6 flex flex-col justify-between shadow-xl overflow-hidden select-none border border-zinc-800 tracking-wider">
+                <div className="absolute top-0 right-0 w-36 h-36 bg-[#f89c1d]/10 rounded-full blur-3xl pointer-events-none"></div>
+                
+                {/* Header: Chip and Card Logo */}
+                <div className="flex justify-between items-start">
+                  <div className="relative w-11 h-8 bg-gradient-to-r from-yellow-100 via-amber-200 to-yellow-300 rounded-md overflow-hidden shadow-inner flex flex-col justify-around p-1 border border-amber-400">
+                    <div className="border-b border-amber-500 opacity-30 w-full"></div>
+                    <div className="border-b border-amber-500 opacity-30 w-full"></div>
+                    <div className="absolute left-[35%] top-0 bottom-0 border-l border-amber-500 opacity-30"></div>
+                    <div className="absolute right-[35%] top-0 bottom-0 border-l border-amber-500 opacity-30"></div>
+                  </div>
+                  
+                  <div className="text-right">
+                    <span className="font-sans font-black tracking-widest text-[10px] bg-gradient-to-r from-[#f89c1d] to-zinc-100 bg-clip-text text-transparent uppercase">BATTERY FAST</span>
+                    <span className="block text-[8px] text-[#f89c1d] font-bold leading-none tracking-widest mt-0.5 uppercase">Checkout Seguro</span>
+                  </div>
                 </div>
+
+                {/* Card Number on Card */}
+                <div className="font-mono tracking-[0.25em] text-base sm:text-lg text-zinc-100 py-2">
+                  {cardNumber || '•••• •••• •••• ••••'}
+                </div>
+
+                {/* Extra card details */}
+                <div className="flex justify-between items-end">
+                  <div className="max-w-[65%]">
+                    <span className="text-[8px] text-zinc-500 uppercase tracking-widest block font-bold mb-0.5">Nome do Titular</span>
+                    <span className="text-xs font-bold whitespace-nowrap overflow-hidden text-ellipsis block tracking-wider text-zinc-200 uppercase">
+                      {cardName || 'NOME IMPRESSO'}
+                    </span>
+                  </div>
+                  
+                  <div className="flex gap-4">
+                    <div>
+                      <span className="text-[8px] text-zinc-500 uppercase tracking-widest block font-bold mb-0.5">Validade</span>
+                      <span className="text-xs font-mono font-bold tracking-wider block text-zinc-200">
+                        {cardExpiry || 'MM/AA'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[8px] text-zinc-500 uppercase tracking-widest block font-bold mb-0.5">CVV</span>
+                      <span className="text-xs font-mono font-bold tracking-wider block text-zinc-200">
+                        {cardCvv || '•••'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* High Contrast, Beautiful Form Fields */}
+              <div className="bg-white border border-gray-200 rounded-3xl p-6 shadow-sm space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5 pl-1">Número do Cartão</label>
+                  <div className="relative">
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
+                      <CreditCard size={18} />
+                    </span>
+                    <input 
+                      required
+                      type="text"
+                      inputMode="numeric"
+                      value={cardNumber}
+                      onChange={handleCardNumberChange}
+                      placeholder="0000 0000 0000 0000" 
+                      className="w-full bg-zinc-50 border border-zinc-200 text-black py-3.5 pl-11 pr-4 rounded-xl focus:ring-2 focus:ring-black focus:border-black focus:outline-none transition text-base font-semibold tracking-widest placeholder:text-zinc-300 placeholder:tracking-normal placeholder:font-normal" 
+                    />
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-gray-500 mb-1 pl-1">Validade</label>
-                    <input placeholder="12/28" className="w-full bg-gray-100 border-none text-black py-3.5 px-4 rounded-3xl focus:ring-2 focus:ring-black transition text-sm text-center" />
+                    <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5 pl-1">Validade</label>
+                    <input 
+                      required
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="MM/AA" 
+                      value={cardExpiry}
+                      onChange={handleExpiryChange}
+                      className="w-full bg-zinc-50 border border-zinc-200 text-black py-3.5 px-4 rounded-xl focus:ring-2 focus:ring-black focus:border-black focus:outline-none transition text-base text-center font-bold placeholder:text-zinc-300 placeholder:font-normal" 
+                    />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-500 mb-1 pl-1">CVV</label>
-                    <input placeholder="123" className="w-full bg-gray-100 border-none text-black py-3.5 px-4 rounded-3xl focus:ring-2 focus:ring-black transition text-sm text-center" />
+                    <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5 pl-1">CVV</label>
+                    <input 
+                      required
+                      type="password"
+                      inputMode="numeric"
+                      maxLength={4}
+                      placeholder="•••" 
+                      value={cardCvv}
+                      onChange={handleCvvChange}
+                      className="w-full bg-zinc-50 border border-zinc-200 text-black py-3.5 px-4 rounded-xl focus:ring-2 focus:ring-black focus:border-black focus:outline-none transition text-base text-center font-bold placeholder:text-zinc-300 placeholder:font-normal" 
+                    />
                   </div>
                 </div>
+
                 <div>
-                  <label className="block text-xs font-semibold text-gray-500 mb-1 pl-1">Nome Impresso</label>
-                  <input placeholder="JOAO D SILVA" className="w-full bg-gray-100 border-none text-black py-3.5 px-4 rounded-3xl focus:ring-2 focus:ring-black transition text-sm uppercase" />
+                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5 pl-1">Nome Impresso no Cartão</label>
+                  <input 
+                    required
+                    type="text"
+                    value={cardName}
+                    onChange={handleNameChange}
+                    placeholder="JOAO DA SILVA" 
+                    className="w-full bg-zinc-50 border border-zinc-200 text-black py-3.5 px-4 rounded-xl focus:ring-2 focus:ring-black focus:border-black focus:outline-none transition text-base uppercase font-bold placeholder:text-zinc-300 placeholder:font-normal" 
+                  />
                 </div>
               </div>
             </div>

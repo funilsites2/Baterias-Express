@@ -5,12 +5,20 @@ import { Footer } from './components/Footer';
 import { AboutSection } from './components/AboutSection';
 import { HomeStep, LocationStep, BatteryStep, PriorityStep, LoadingStep } from './components/FlowSteps';
 import { CheckoutStep, PaymentStep, SuccessStep } from './components/CheckoutSteps';
+import { PreCheckoutStep } from './components/PreCheckoutStep';
 import { AdminDashboard } from './components/AdminDashboard';
 import { OrderData } from './types';
 
 export default function App() {
   const [step, setStep] = useState('home');
   const [orderData, setOrderData] = useState<OrderData>({} as OrderData);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  }, [step]);
 
   const updateOrder = (updates: Partial<OrderData>) => {
     setOrderData(prev => ({ ...prev, ...updates }));
@@ -23,7 +31,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-white text-black flex flex-col font-sans selection:bg-black selection:text-white pb-0">
-      {step !== 'success' && <Header />}
+      {step !== 'success' && step !== 'pre-checkout' && <Header />}
       <main className="flex-1 w-full flex flex-col">
         <AnimatePresence mode="wait">
           <motion.div
@@ -60,7 +68,12 @@ export default function App() {
             
             {step === 'battery' && (
               <BatteryStep 
-                onNext={(amp, type) => { updateOrder({ batteryAmperage: amp, batteryType: type }); setStep('loading'); }} 
+                onNext={(amp, type, car) => { 
+                  const updates: Partial<OrderData> = { batteryAmperage: amp, batteryType: type };
+                  if (car) updates.customerCar = car;
+                  updateOrder(updates); 
+                  setStep('loading'); 
+                }} 
                 onBack={() => setStep('location')} 
               />
             )}
@@ -75,7 +88,17 @@ export default function App() {
             {step === 'loading' && (
               <LoadingStep 
                 orderData={orderData} 
-                onComplete={(updates) => { updateOrder(updates); setStep('checkout'); }} 
+                onComplete={(updates) => { updateOrder(updates); setStep('pre-checkout'); }} 
+              />
+            )}
+
+            {step === 'pre-checkout' && (
+              <PreCheckoutStep 
+                orderData={orderData}
+                onConfirm={() => setStep('checkout')}
+                onEditLocation={() => setStep('location')}
+                onEditVehicle={() => setStep('battery')}
+                onUpdateOrder={updateOrder}
               />
             )}
 
@@ -83,7 +106,7 @@ export default function App() {
               <CheckoutStep 
                 orderData={orderData}
                 onNext={(updates) => { updateOrder(updates); setStep('payment'); }}
-                onBack={() => setStep('battery')}
+                onBack={() => setStep('pre-checkout')}
               />
             )}
 
@@ -105,7 +128,7 @@ export default function App() {
         </AnimatePresence>
       </main>
       {step === 'home' && <AboutSection />}
-      <Footer />
+      {step === 'home' && <Footer />}
     </div>
   );
 }
